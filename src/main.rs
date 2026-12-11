@@ -6,14 +6,15 @@ mod utils;
 const MAX_SIZE: u32 = 1568;
 const QUALITY: u8 = 85;
 
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use clipboard_master::Master;
+use dotenvy;
 use image::{
-    DynamicImage, RgbaImage,
     codecs::jpeg::JpegEncoder,
-    imageops::{FilterType, resize},
+    imageops::{resize, FilterType},
+    DynamicImage, RgbaImage,
 };
-use std::{sync::mpsc, thread};
+use std::{env, sync::mpsc, thread};
 
 fn compress(rgba: Vec<u8>, w: u32, h: u32, max_side: u32, quality: u8) -> Option<String> {
     let img = RgbaImage::from_raw(w, h, rgba)?;
@@ -36,7 +37,12 @@ fn compress(rgba: Vec<u8>, w: u32, h: u32, max_side: u32, quality: u8) -> Option
     Some(format!("data:image/jpeg;base64,{}", STANDARD.encode(buf)))
 }
 
-fn main() {
+#[tokio::main]
+fn main() -> Result<(), String> {
+    dotenvy::dotenv().ok();
+    let key = env::var("LLM_API_KEY").map_err(|err| format!("API key not found: {err}"))?;
+    let llm_url = env::var("LLM_BASE_URL").map_err(|err| format!("LLM URL not found: {err}"))?;
+
     let (tx_clipboard, rx_clipboard) = mpsc::channel::<clipboard::Capture>();
     let (tx_display, rx_display) = mpsc::channel::<String>();
     let display_manager = display::DisplayManager::new();
@@ -82,21 +88,5 @@ fn main() {
     });
 
     display_manager.run().unwrap();
+    Ok(())
 }
-// fn main() {
-//     let display_manager = display::DisplayManager::new();
-//     let dm = display_manager.clone();
-//     std::thread::spawn(move || {
-//         std::thread::sleep(std::time::Duration::from_millis(500));
-//         dm.set_icon("2").unwrap();
-//         std::thread::sleep(std::time::Duration::from_secs(3));
-//         let mut i = 0;
-//         loop {
-//             dm.set_icon(&format!("{}", i % 5)).unwrap();
-//             std::thread::sleep(std::time::Duration::from_secs(1));
-//             i += 1;
-//         }
-//     });
-//
-//     display_manager.run().unwrap();
-// }

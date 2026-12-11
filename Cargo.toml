@@ -4,9 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+async-openai = "0.43"
 base64 = "0.22"
 clipboard-master = "4"
 clipboard-win = "5"
+dotenvy = "0.15.7"
 rusqlite = { version = "0.43", features = ["bundled"] }
 tray-icon = "0.28"
 tao = "0.38"
