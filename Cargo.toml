@@ -1,0 +1,23 @@
+[package]
+name = "answerd-win"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+base64 = "0.22"
+clipboard-master = "4"
+clipboard-win = "5"
+rusqlite = { version = "0.43", features = ["bundled"] }
+tray-icon = "0.28"
+tao = "0.38"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+arboard = "3"
+windows = { version = "0.58", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage_Streams",
+    "Win32_System_Com",
+] }
