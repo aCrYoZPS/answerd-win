@@ -1,18 +1,18 @@
 mod clipboard;
 mod display;
-mod solver;
+// mod solver;
 mod utils;
 
 const MAX_SIZE: u32 = 1568;
 const QUALITY: u8 = 85;
 
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use clipboard_master::Master;
 use dotenvy;
 use image::{
-    codecs::jpeg::JpegEncoder,
-    imageops::{resize, FilterType},
     DynamicImage, RgbaImage,
+    codecs::jpeg::JpegEncoder,
+    imageops::{FilterType, resize},
 };
 use std::{env, sync::mpsc, thread};
 
@@ -37,7 +37,6 @@ fn compress(rgba: Vec<u8>, w: u32, h: u32, max_side: u32, quality: u8) -> Option
     Some(format!("data:image/jpeg;base64,{}", STANDARD.encode(buf)))
 }
 
-#[tokio::main]
 fn main() -> Result<(), String> {
     dotenvy::dotenv().ok();
     let key = env::var("LLM_API_KEY").map_err(|err| format!("API key not found: {err}"))?;
