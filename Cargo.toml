@@ -4,12 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-async-openai = "0.43"
 base64 = "0.22"
 clipboard-master = "4"
 clipboard-win = "5"
 dotenvy = "0.15.7"
-rusqlite = { version = "0.43", features = ["bundled"] }
 tray-icon = "0.28"
 tao = "0.38"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
@@ -18,8 +16,12 @@ windows = { version = "0.58", features = [
     "Foundation",
     "Foundation_Collections",
     "Globalization",
-    "Graphics_Imaging",
-    "Media_Ocr",
     "Storage_Streams",
     "Win32_System_Com",
 ] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+thiserror = "2"
+chrono = "0.4"

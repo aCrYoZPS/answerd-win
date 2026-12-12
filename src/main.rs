@@ -1,11 +1,14 @@
 mod clipboard;
 mod display;
-// mod solver;
+mod errors;
+mod logger;
+mod solver;
 mod utils;
 
 const MAX_SIZE: u32 = 1568;
 const QUALITY: u8 = 85;
 
+use crate::solver::{DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT, Solver, SolverConfig};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use clipboard_master::Master;
 use dotenvy;
@@ -14,7 +17,7 @@ use image::{
     codecs::jpeg::JpegEncoder,
     imageops::{FilterType, resize},
 };
-use std::{env, sync::mpsc, thread};
+use std::{env, sync::mpsc, thread, time::Duration};
 
 fn compress(rgba: Vec<u8>, w: u32, h: u32, max_side: u32, quality: u8) -> Option<String> {
     let img = RgbaImage::from_raw(w, h, rgba)?;
@@ -41,6 +44,19 @@ fn main() -> Result<(), String> {
     dotenvy::dotenv().ok();
     let key = env::var("LLM_API_KEY").map_err(|err| format!("API key not found: {err}"))?;
     let llm_url = env::var("LLM_BASE_URL").map_err(|err| format!("LLM URL not found: {err}"))?;
+    let mut logger = logger::Logger::new(&utils::app_dir().join("answerd-win.log"));
+    let solver_cfg = SolverConfig {
+        url: llm_url,
+        key,
+        system_prompt: DEFAULT_SYSTEM_PROMPT.to_owned(),
+        timeout: Duration::from_secs(120),
+        model: Some(DEFAULT_MODEL.to_owned()),
+        thinking: false,
+        max_tokens: None,
+        web_search: false,
+        temperature: None,
+    };
+    let solver = Solver::new(solver_cfg);
 
     let (tx_clipboard, rx_clipboard) = mpsc::channel::<clipboard::Capture>();
     let (tx_display, rx_display) = mpsc::channel::<String>();
@@ -53,23 +69,32 @@ fn main() -> Result<(), String> {
                 .image
                 .and_then(|i| compress(i.bytes, i.width, i.height, MAX_SIZE, QUALITY));
 
-            println!(
+            logger.info(format!(
                 "capture: text={} image={}",
                 cap.text.as_deref().map_or(0, str::len),
                 image_url.as_deref().map_or(0, str::len),
-            );
-            let name = format!(
-                "{}{}",
-                cap.text
-                    .as_deref()
-                    .map_or("1".to_owned(), |_| "2".to_owned()),
-                image_url
-                    .as_deref()
-                    .map_or("3".to_owned(), |_| "4".to_owned()),
-            );
+            ));
+
+            let mut name: String = "0".to_owned();
+            if cap.text.is_some() {
+                match solver.ask_text(cap.text.clone().unwrap()) {
+                    Ok(res) => {
+                        logger.info(format!("Answered {} with {}", cap.text.unwrap(), &res));
+                        name = res;
+                    }
+                    Err(err) => logger.error(format!("{err}")),
+                };
+            } else if image_url.is_some() {
+                match solver.ask_img(image_url.unwrap()) {
+                    Ok(res) => {
+                        logger.info(format!("Answered image with {}", &res));
+                        name = res
+                    }
+                    Err(err) => logger.error(format!("{err}")),
+                }
+            }
 
             let _ = tx_display.send(name);
-            // тут запрос к модели: текст + image_url в одном сообщении
         }
     });
 

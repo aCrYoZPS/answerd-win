@@ -1,2 +1,5 @@
 /target
 .env
+.venv
+*.log
+test.py
