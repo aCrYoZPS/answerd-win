@@ -3,3 +3,4 @@
 .venv
 *.log
 test.py
+bench/*/shots/

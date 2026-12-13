@@ -64,14 +64,12 @@ struct ChatRequest<'a> {
 #[derive(Deserialize, Debug)]
 struct ChatResponse {
     choices: Vec<Choice>,
-    #[allow(dead_code)]
     usage: Option<Usage>,
 }
 
 #[derive(Deserialize, Debug)]
 struct Choice {
     message: RespMessage,
-    #[allow(dead_code)]
     finish_reason: Option<String>,
 }
 
@@ -108,6 +106,12 @@ pub struct Solver {
     cfg: SolverConfig,
 }
 
+pub struct Reply {
+    pub content: String,
+    pub prompt_tokens: Option<u32>,
+    pub finish_reason: Option<String>,
+}
+
 impl Solver {
     pub fn new(cfg: SolverConfig) -> Self {
         let client = Client::builder()
@@ -116,7 +120,7 @@ impl Solver {
             .expect("http client can't be built");
         Self { client, cfg }
     }
-    fn prompt(&self, msg: Message) -> Result<String, SolverError> {
+    fn prompt(&self, msg: Message) -> Result<Reply, SolverError> {
         let req = ChatRequest {
             model: self.cfg.model.as_deref().unwrap_or(DEFAULT_MODEL),
             messages: vec![
@@ -160,12 +164,17 @@ impl Solver {
         }
 
         let parsed: ChatResponse = resp.json()?;
-        parsed
+        let prompt_tokens = parsed.usage.as_ref().map(|u| u.prompt_tokens);
+        let choice = parsed
             .choices
             .into_iter()
             .next()
-            .and_then(|c| c.message.content)
-            .ok_or(SolverError::EmptyResponse)
+            .ok_or(SolverError::EmptyResponse)?;
+        Ok(Reply {
+            content: choice.message.content.ok_or(SolverError::EmptyResponse)?,
+            prompt_tokens,
+            finish_reason: choice.finish_reason,
+        })
     }
 
     pub fn ask_text(&self, prompt: String) -> Result<String, SolverError> {
@@ -173,10 +182,14 @@ impl Solver {
             role: "user",
             content: Content::Text(&prompt),
         };
-        self.prompt(message)
+        self.prompt(message).map(|r| r.content)
     }
 
     pub fn ask_img(&self, img_base64: String) -> Result<String, SolverError> {
+        self.ask_img_reply(img_base64).map(|r| r.content)
+    }
+
+    pub fn ask_img_reply(&self, img_base64: String) -> Result<Reply, SolverError> {
         let message = Message {
             role: "user",
             content: Content::Parts(vec![Part::ImageUrl {

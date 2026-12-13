@@ -1,3 +1,4 @@
+mod bench;
 mod clipboard;
 mod display;
 mod errors;
@@ -5,8 +6,8 @@ mod logger;
 mod solver;
 mod utils;
 
-const MAX_SIZE: u32 = 1568;
-const QUALITY: u8 = 85;
+const MAX_SIZE: u32 = 1920;
+const QUALITY: u8 = 60;
 
 use crate::solver::{DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT, Solver, SolverConfig};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -44,7 +45,6 @@ fn main() -> Result<(), String> {
     dotenvy::dotenv().ok();
     let key = env::var("LLM_API_KEY").map_err(|err| format!("API key not found: {err}"))?;
     let llm_url = env::var("LLM_BASE_URL").map_err(|err| format!("LLM URL not found: {err}"))?;
-    let mut logger = logger::Logger::new(&utils::app_dir().join("answerd-win.log"));
     let solver_cfg = SolverConfig {
         url: llm_url,
         key,
@@ -57,6 +57,13 @@ fn main() -> Result<(), String> {
         temperature: None,
     };
     let solver = Solver::new(solver_cfg);
+
+    let args: Vec<String> = env::args().collect();
+    if args.get(1).map(String::as_str) == Some("bench") {
+        return bench::run(&solver, &args[2..]);
+    }
+
+    let mut logger = logger::Logger::new(&utils::app_dir().join("answerd-win.log"));
 
     let (tx_clipboard, rx_clipboard) = mpsc::channel::<clipboard::Capture>();
     let (tx_display, rx_display) = mpsc::channel::<String>();

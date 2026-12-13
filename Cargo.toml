@@ -10,7 +10,7 @@ clipboard-win = "5"
 dotenvy = "0.15.7"
 tray-icon = "0.28"
 tao = "0.38"
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 arboard = "3"
 windows = { version = "0.58", features = [
     "Foundation",
