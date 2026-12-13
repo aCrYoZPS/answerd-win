@@ -11,7 +11,7 @@ DeepSeek (или любой OpenAI-compatible LLM) и выводит ответ 
 cargo run --release
 ```
 
-Для более скрытого запуска можно сделать так ([exe](https://github.com/aCrYoZPS/answerd-win/releases/tag/v1.0)) (в папке с приложением должны быть `/icons` и `.env`):
+Для более скрытого запуска можно сделать так ([exe](https://github.com/aCrYoZPS/answerd-win/releases/tag/v1.1)) (в папке с приложением должны быть `/icons` и `.env`):
 ```bash
 Start-Process <path-to-exe> -WindowStyle Hidden
 ```
