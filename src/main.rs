@@ -1,5 +1,6 @@
 mod bench;
 mod clipboard;
+mod config;
 mod display;
 mod errors;
 mod logger;
@@ -9,16 +10,18 @@ mod utils;
 const MAX_SIZE: u32 = 1920;
 const QUALITY: u8 = 60;
 
-use crate::solver::{DEFAULT_MODEL, DEFAULT_SYSTEM_PROMPT, Solver, SolverConfig};
+use crate::{
+    config::Config,
+    solver::{DEFAULT_SYSTEM_PROMPT, Solver},
+};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use clipboard_master::Master;
-use dotenvy;
 use image::{
     DynamicImage, RgbaImage,
     codecs::jpeg::JpegEncoder,
     imageops::{FilterType, resize},
 };
-use std::{env, sync::mpsc, thread, time::Duration};
+use std::{env, sync::mpsc, thread};
 
 fn compress(rgba: Vec<u8>, w: u32, h: u32, max_side: u32, quality: u8) -> Option<String> {
     let img = RgbaImage::from_raw(w, h, rgba)?;
@@ -41,29 +44,24 @@ fn compress(rgba: Vec<u8>, w: u32, h: u32, max_side: u32, quality: u8) -> Option
     Some(format!("data:image/jpeg;base64,{}", STANDARD.encode(buf)))
 }
 
-fn main() -> Result<(), String> {
-    dotenvy::dotenv().ok();
-    let key = env::var("LLM_API_KEY").map_err(|err| format!("API key not found: {err}"))?;
-    let llm_url = env::var("LLM_BASE_URL").map_err(|err| format!("LLM URL not found: {err}"))?;
-    let solver_cfg = SolverConfig {
-        url: llm_url,
-        key,
-        system_prompt: DEFAULT_SYSTEM_PROMPT.to_owned(),
-        timeout: Duration::from_secs(120),
-        model: Some(DEFAULT_MODEL.to_owned()),
-        thinking: false,
-        max_tokens: None,
-        web_search: false,
-        temperature: None,
-    };
-    let solver = Solver::new(solver_cfg);
+fn main() {
+    let mut logger = logger::Logger::new(&utils::app_dir().join("answerd-win.log"));
+
+    let cfg: Config;
+    match config::load_config(utils::config_path()) {
+        Ok(config) => cfg = config,
+        Err(err) => {
+            logger.error(format!("{err}"));
+            return;
+        }
+    }
+
+    let solver = Solver::new(cfg);
 
     let args: Vec<String> = env::args().collect();
     if args.get(1).map(String::as_str) == Some("bench") {
-        return bench::run(&solver, &args[2..]);
+        let _ = bench::run(&solver, &args[2..]);
     }
-
-    let mut logger = logger::Logger::new(&utils::app_dir().join("answerd-win.log"));
 
     let (tx_clipboard, rx_clipboard) = mpsc::channel::<clipboard::Capture>();
     let (tx_display, rx_display) = mpsc::channel::<String>();
@@ -82,6 +80,7 @@ fn main() -> Result<(), String> {
                 image_url.as_deref().map_or(0, str::len),
             ));
 
+            let _ = tx_display.send("0".to_owned());
             let mut name: String = "0".to_owned();
             if cap.text.is_some() {
                 match solver.ask_text(cap.text.clone().unwrap()) {
@@ -119,5 +118,4 @@ fn main() -> Result<(), String> {
     });
 
     display_manager.run().unwrap();
-    Ok(())
 }

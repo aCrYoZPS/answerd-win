@@ -1,4 +1,4 @@
-use crate::errors::SolverError;
+use crate::{config::Config, errors::SolverError};
 
 use anyhow::Result;
 use reqwest::blocking::Client;
@@ -86,24 +86,11 @@ struct Usage {
     total_tokens: u32,
 }
 
-pub const DEFAULT_MODEL: &str = "deepseek-flash";
 pub const DEFAULT_SYSTEM_PROMPT: &str = "Ты — проверяющий тестовых заданий. На вход подаётся вопрос и варианты ответа. Отвечай ТОЛЬКО номером(ами) правильного варианта(ов). Если правильных вариантов несколько, перечисли их подряд, например: 1, 34, 124 или 13. Не выводи никакой другой текст, пояснения, слова, разметку или пунктуацию — только цифры";
-
-pub struct SolverConfig {
-    pub url: String,
-    pub key: String,
-    pub system_prompt: String,
-    pub timeout: Duration,
-    pub model: Option<String>,
-    pub thinking: bool,
-    pub web_search: bool,
-    pub max_tokens: Option<u32>,
-    pub temperature: Option<f32>,
-}
 
 pub struct Solver {
     client: Client,
-    cfg: SolverConfig,
+    cfg: Config,
 }
 
 pub struct Reply {
@@ -113,16 +100,16 @@ pub struct Reply {
 }
 
 impl Solver {
-    pub fn new(cfg: SolverConfig) -> Self {
+    pub fn new(cfg: Config) -> Self {
         let client = Client::builder()
-            .timeout(cfg.timeout)
+            .timeout(Duration::from_secs(cfg.timeout_seconds))
             .build()
             .expect("http client can't be built");
         Self { client, cfg }
     }
     fn prompt(&self, msg: Message) -> Result<Reply, SolverError> {
         let req = ChatRequest {
-            model: self.cfg.model.as_deref().unwrap_or(DEFAULT_MODEL),
+            model: &self.cfg.model,
             messages: vec![
                 Message {
                     role: "system",
@@ -149,8 +136,8 @@ impl Solver {
 
         let resp = self
             .client
-            .post(&self.cfg.url)
-            .bearer_auth(&self.cfg.key)
+            .post(&self.cfg.llm_url)
+            .bearer_auth(&self.cfg.llm_key)
             .json(&req)
             .send()?;
 

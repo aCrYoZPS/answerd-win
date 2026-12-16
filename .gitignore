@@ -1,6 +1,8 @@
 /target
 .env
 .venv
+config.json
 *.log
 test.py
 bench/*/shots/
+test/
